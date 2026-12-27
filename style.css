@@ -267,6 +267,17 @@ td.cell-text { white-space: pre-wrap; word-break: break-word; max-width: 0; user
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.error { background: var(--danger); }
 
+/* ===== Page drop while editing ===== */
+body.page-drag-over::after {
+  content: '松开以替换当前字幕';
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(99, 102, 241, 0.16);
+  border: 3px dashed var(--accent);
+  color: var(--accent); font-size: 1.15rem; font-weight: 600;
+  pointer-events: none;
+}
+
 /* ===== Utilities ===== */
 .hidden { display: none !important; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

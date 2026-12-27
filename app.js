@@ -70,10 +70,24 @@ function decodeText(uint8Array) {
 }
 
 // ===== File Import =====
+const SUPPORTED_EXTS = ['srt', 'ass', 'ssa', 'vtt', 'sub'];
+
+function fileExt(file) {
+  const i = file.name.lastIndexOf('.');
+  return i >= 0 ? file.name.slice(i + 1).toLowerCase() : '';
+}
+
+function isFileDrag(e) {
+  return [...(e.dataTransfer?.types || [])].includes('Files');
+}
+
 dropZone.addEventListener('click', () => fileInput.click());
 $('#file-btn').addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
 $('#import-another-btn').addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+  e.target.value = '';
+});
 
 dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
@@ -82,11 +96,31 @@ dropZone.addEventListener('drop', (e) => {
   if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
 });
 
+// Editor is open: drop a supported file anywhere on the page to replace the current one
+document.addEventListener('dragover', (e) => {
+  if (editor.classList.contains('hidden') || !isFileDrag(e)) return;
+  e.preventDefault();
+  document.body.classList.add('page-drag-over');
+});
+document.addEventListener('dragleave', (e) => {
+  if (e.relatedTarget === null) document.body.classList.remove('page-drag-over');
+});
+document.addEventListener('drop', (e) => {
+  if (editor.classList.contains('hidden') || !isFileDrag(e)) return;
+  e.preventDefault();
+  document.body.classList.remove('page-drag-over');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+
 function handleFile(file) {
+  const ext = fileExt(file);
+  if (!SUPPORTED_EXTS.includes(ext)) {
+    showToast('不支持的格式: ' + (ext || file.name), true);
+    return;
+  }
   originalBaseName = file.name.replace(/\.[^.]+$/, '');
   currentSuffix = '';
   filenameInput.value = originalBaseName;
-  const ext = file.name.split('.').pop().toLowerCase();
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
