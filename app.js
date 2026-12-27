@@ -6,6 +6,7 @@ let originalBaseName = '';  // filename without extension
 let currentSuffix = '';
 let undoStack = [];
 let redoStack = [];
+let importedState = null;
 
 // ===== DOM =====
 const $ = (sel) => document.querySelector(sel);
@@ -17,6 +18,7 @@ const subCount = $('#sub-count');
 const subtitleBody = $('#subtitle-body');
 const undoBtn = $('#undo-btn');
 const redoBtn = $('#redo-btn');
+const resetBtn = $('#reset-btn');
 const emptyState = $('#empty-state');
 const contextMenu = $('#context-menu');
 const toast = $('#toast');
@@ -131,6 +133,7 @@ function handleFile(file) {
       lastClickedIndex = -1;
       undoStack = [];
       redoStack = [];
+      importedState = { subtitles: JSON.stringify(subtitles), filename: filenameInput.value, suffix: currentSuffix, baseName: originalBaseName };
       updateUndoRedoButtons();
       showEditor();
       showToast(`已导入 ${subtitles.length} 条字幕`);
@@ -172,6 +175,7 @@ $('#suffix-menu').querySelectorAll('button').forEach(btn => {
     currentSuffix = suffix;
     filenameInput.value = name + suffix;
     $('#suffix-menu').classList.add('hidden');
+    updateUndoRedoButtons();
   });
 });
 
@@ -318,7 +322,7 @@ function stripTags(text) {
 // ===== Render Table =====
 function renderTable() {
   subtitleBody.innerHTML = '';
-  if (subtitles.length === 0) { emptyState.classList.remove('hidden'); return; }
+  if (subtitles.length === 0) { emptyState.classList.remove('hidden'); updateUndoRedoButtons(); return; }
   emptyState.classList.add('hidden');
 
   const frag = document.createDocumentFragment();
@@ -356,6 +360,7 @@ function renderTable() {
         saveState();
         subtitles[i].startTime = srtTimeToMs(val);
         tdStart.textContent = msToSrtTime(subtitles[i].startTime);
+        updateUndoRedoButtons();
       }
     });
     tr.appendChild(tdStart);
@@ -375,6 +380,7 @@ function renderTable() {
         saveState();
         subtitles[i].endTime = srtTimeToMs(val);
         tdEnd.textContent = msToSrtTime(subtitles[i].endTime);
+        updateUndoRedoButtons();
       }
     });
     tr.appendChild(tdEnd);
@@ -393,6 +399,7 @@ function renderTable() {
       if (val !== tdText._prevVal) {
         saveState();
         subtitles[i].text = val;
+        updateUndoRedoButtons();
       }
     });
     tr.appendChild(tdText);
@@ -400,6 +407,7 @@ function renderTable() {
     frag.appendChild(tr);
   });
   subtitleBody.appendChild(frag);
+  updateUndoRedoButtons();
 }
 
 // ===== Row Selection =====
@@ -714,13 +722,37 @@ function redo() {
   showToast('已重做');
 }
 
+function isImportedState() {
+  return importedState
+    && JSON.stringify(subtitles) === importedState.subtitles
+    && filenameInput.value === importedState.filename;
+}
+
+function resetToImport() {
+  if (!importedState || isImportedState()) return;
+  subtitles = JSON.parse(importedState.subtitles);
+  filenameInput.value = importedState.filename;
+  currentSuffix = importedState.suffix;
+  originalBaseName = importedState.baseName;
+  selectedIndices.clear();
+  lastClickedIndex = -1;
+  undoStack = [];
+  redoStack = [];
+  updateSubCount();
+  renderTable();
+  showToast('已还原到导入时的状态');
+}
+
 function updateUndoRedoButtons() {
   undoBtn.disabled = undoStack.length === 0;
   redoBtn.disabled = redoStack.length === 0;
+  resetBtn.disabled = !importedState || isImportedState();
 }
 
 undoBtn.addEventListener('click', undo);
 redoBtn.addEventListener('click', redo);
+resetBtn.addEventListener('click', resetToImport);
+filenameInput.addEventListener('input', updateUndoRedoButtons);
 
 // ===== Global Keys =====
 document.addEventListener('keydown', (e) => {
